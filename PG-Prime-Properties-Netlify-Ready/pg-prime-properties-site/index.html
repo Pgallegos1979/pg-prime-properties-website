@@ -179,5 +179,52 @@
     interest.addEventListener('change', updateBuyerFields);
     updateBuyerFields();
   </script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const leadForm = document.getElementById("lead-form");
+  if (!leadForm) return;
+
+  leadForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    const submitButton = leadForm.querySelector('button[type="submit"], input[type="submit"]');
+    const originalText = submitButton ? submitButton.textContent : "";
+
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Sending...";
+    }
+
+    const formData = new FormData(leadForm);
+    const payload = Object.fromEntries(formData.entries());
+
+    try {
+      const response = await fetch("/.netlify/functions/lead-inquiry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) throw new Error("Inquiry service failed.");
+
+      const netlifyResponse = await fetch("/", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(formData).toString()
+      });
+
+      if (!netlifyResponse.ok) throw new Error("Form submission failed.");
+
+      window.location.href = "/thank-you.html";
+    } catch (error) {
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+      }
+      alert("Sorry, your inquiry could not be sent. Please call Paul at (916) 208-1068.");
+    }
+  });
+});
+</script>
 </body>
 </html>
