@@ -226,5 +226,141 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 </script>
+<style>
+#pg-chat-button {
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  z-index: 9999;
+  background: #111;
+  color: white;
+  padding: 15px 22px;
+  border-radius: 30px;
+  border: 1px solid white;
+  cursor: pointer;
+  font-weight: bold;
+}
+#pg-chat-box {
+  display: none;
+  position: fixed;
+  bottom: 85px;
+  right: 22px;
+  width: 340px;
+  max-width: calc(100vw - 44px);
+  height: 440px;
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 14px;
+  z-index: 9999;
+  box-shadow: 0 4px 20px #0003;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+}
+#pg-chat-header {
+  background: #111;
+  color: white;
+  padding: 15px;
+  font-weight: bold;
+}
+#pg-chat-messages {
+  height: 315px;
+  overflow-y: auto;
+  padding: 12px;
+  color: #111;
+  font-size: 14px;
+}
+.pg-chat-input {
+  display: flex;
+  border-top: 1px solid #ddd;
+}
+#pg-chat-text {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  border: 0;
+}
+#pg-chat-send {
+  padding: 12px;
+  background: #111;
+  color: white;
+  border: 0;
+  cursor: pointer;
+}
+.pg-chat-message { margin: 10px 0; line-height: 1.4; }
+</style>
+
+<button id="pg-chat-button">Chat with Paul</button>
+
+<div id="pg-chat-box">
+  <div id="pg-chat-header">PG Prime Properties Assistant</div>
+  <div id="pg-chat-messages">
+    <div class="pg-chat-message">Hello! How can I help you with buying or selling a home today?</div>
+  </div>
+  <div class="pg-chat-input">
+    <input id="pg-chat-text" placeholder="Type your message..." />
+    <button id="pg-chat-send">Send</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const button = document.getElementById("pg-chat-button");
+  const box = document.getElementById("pg-chat-box");
+  const messages = document.getElementById("pg-chat-messages");
+  const input = document.getElementById("pg-chat-text");
+  const send = document.getElementById("pg-chat-send");
+  const history = [];
+
+  button.onclick = () => {
+    box.style.display = box.style.display === "block" ? "none" : "block";
+  };
+
+  async function sendMessage() {
+    const message = input.value.trim();
+    if (!message || send.disabled) return;
+
+    input.value = "";
+    messages.innerHTML += '<div class="pg-chat-message"><b>You:</b> ' +
+      message.replace(/[&<>"']/g, c => ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+      }[c])) + '</div>';
+
+    history.push({ role: "user", content: message });
+    send.disabled = true;
+
+    const loading = document.createElement("div");
+    loading.className = "pg-chat-message";
+    loading.textContent = "Assistant is typing...";
+    messages.appendChild(loading);
+    messages.scrollTop = messages.scrollHeight;
+
+    try {
+      const response = await fetch("/.netlify/functions/chat-assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: history.map(item => item.content).join("\n")
+        })
+      });
+
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Request failed");
+
+      loading.textContent = "Assistant: " + (data.reply || "I'm sorry, I couldn't respond.");
+      history.push({ role: "assistant", content: loading.textContent });
+    } catch (error) {
+      loading.textContent = "Sorry, I'm having trouble connecting. Please call Paul at (916) 208-1068.";
+    }
+
+    send.disabled = false;
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  send.onclick = sendMessage;
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter") sendMessage();
+  });
+})();
+</script>
 </body>
 </html>
